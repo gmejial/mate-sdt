@@ -66,6 +66,9 @@ function normalizeIdeName(raw) {
   if (['antigravity', 'antigravity-ide', 'antigravity-cli', 'agy', 'gemini'].includes(s)) {
     return 'antigravity';
   }
+  if (s === 'opencode') {
+    return 'opencode';
+  }
   if (['claude', 'claude-code', 'claudecode'].includes(s)) {
     return 'claude';
   }
@@ -144,6 +147,87 @@ function installAntigravity(targetDir) {
     fs.writeFileSync(agentConfigPath, `${JSON.stringify(config, null, 2)}\n`, 'utf8');
   }
   installed.push('.agent/skills.json');
+
+  return installed;
+}
+
+/**
+ * Reads the frontmatter `description` from a M.A.T.E. SKILL.md or workflow markdown file,
+ * folding multi-line YAML (`>-`) blocks into a single line.
+ */
+function extractFrontmatterDescription(raw) {
+  const match = raw.match(/^---\r?\n([\s\S]*?)---\r?\n/);
+  if (!match) return '';
+  const lines = match[1].split(/\r?\n/);
+  const parts = [];
+  let inDescription = false;
+  for (const line of lines) {
+    const keyMatch = line.match(/^([A-Za-z0-9_-]+):\s*(.*)$/);
+    if (keyMatch) {
+      inDescription = keyMatch[1] === 'description';
+      if (inDescription) {
+        const inline = keyMatch[2].trim();
+        if (inline && !['>-', '>', '|', '|-'].includes(inline)) {
+          parts.push(inline);
+        }
+      }
+      continue;
+    }
+    if (inDescription && /^\s+/.test(line)) {
+      const trimmed = line.trim();
+      if (trimmed) parts.push(trimmed);
+    }
+  }
+  return parts.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Writes an OpenCode slash command from a M.A.T.E. skill/workflow markdown file.
+ * OpenCode uses the file body as the prompt template and reads `description` from frontmatter.
+ */
+function writeOpenCodeCommand(srcPath, destPath) {
+  const raw = fs.readFileSync(srcPath, 'utf8');
+  const body = raw.replace(/^---[\s\S]*?---\r?\n/, '').trim();
+  const fallbackName = path.basename(path.dirname(srcPath));
+  const description =
+    extractFrontmatterDescription(raw) || `M.A.T.E. Method (${fallbackName}) instructions`;
+  const content = ['---', 'description: >-', `  ${description}`, '---', '', body, ''].join('\n');
+  fs.mkdirSync(path.dirname(destPath), { recursive: true });
+  fs.writeFileSync(destPath, content, 'utf8');
+  return true;
+}
+
+/**
+ * Installs M.A.T.E. skills, workflows, and slash commands for OpenCode (opencode.ai).
+ * OpenCode discovers .opencode/skills/<id>/SKILL.md natively and .opencode/commands/<name>.md as /commands.
+ */
+function installOpenCode(targetDir) {
+  const skillsDestRoot = path.join(targetDir, '.opencode', 'skills');
+  const commandsDir = path.join(targetDir, '.opencode', 'commands');
+  fs.mkdirSync(skillsDestRoot, { recursive: true });
+  fs.mkdirSync(commandsDir, { recursive: true });
+  const installed = [];
+
+  for (const skillName of SKILL_NAMES) {
+    const srcSkillDir = path.join(PACKAGE_ROOT, 'skills', skillName);
+    const srcSkillMd = path.join(srcSkillDir, 'SKILL.md');
+    if (!fs.existsSync(srcSkillMd)) continue;
+    copyDirRecursive(srcSkillDir, path.join(skillsDestRoot, skillName));
+    installed.push(`.opencode/skills/${skillName}`);
+    writeOpenCodeCommand(srcSkillMd, path.join(commandsDir, `${skillName}.md`));
+    installed.push(`.opencode/commands/${skillName}.md`);
+  }
+
+  for (const wfName of WORKFLOW_NAMES) {
+    const wfSrc = path.join(PACKAGE_ROOT, 'workflows', `${wfName}.md`);
+    if (!fs.existsSync(wfSrc)) continue;
+    const destSkillDir = path.join(skillsDestRoot, wfName);
+    fs.mkdirSync(destSkillDir, { recursive: true });
+    fs.copyFileSync(wfSrc, path.join(destSkillDir, 'SKILL.md'));
+    installed.push(`.opencode/skills/${wfName}`);
+    writeOpenCodeCommand(wfSrc, path.join(commandsDir, `${wfName}.md`));
+    installed.push(`.opencode/commands/${wfName}.md`);
+  }
 
   return installed;
 }
@@ -535,6 +619,8 @@ module.exports = {
   writeFileIfMissing,
   normalizeIdeName,
   installAntigravity,
+  installOpenCode,
+  writeOpenCodeCommand,
   installClaudeCode,
   installCursor,
   installWindsurf,
