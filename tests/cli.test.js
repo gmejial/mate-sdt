@@ -969,7 +969,7 @@ describe('M.A.T.E. Stack-Trace Entry Point & Spec-Guarded Self-Healing', () => {
     }
   });
 
-  test('16. OpenCode support: opt-in install, native .opencode skills/commands, detection, and AI Quality Pack', () => {
+  test('16. OpenCode support: default install target, native .opencode skills/commands, detection, and AI Quality Pack', () => {
     const ocDir = createTempDir();
     const defaultDir = createTempDir();
     const aiDir = createTempDir();
@@ -980,6 +980,7 @@ describe('M.A.T.E. Stack-Trace Entry Point & Spec-Guarded Self-Healing', () => {
     const allAiDir = createTempDir();
     const multiDir = createTempDir();
     const cliAiDir = createTempDir();
+    const cliDefaultDir = createTempDir();
     try {
       // 1. Canonical alias
       assert.equal(normalizeIdeName('opencode'), 'opencode');
@@ -1049,7 +1050,8 @@ describe('M.A.T.E. Stack-Trace Entry Point & Spec-Guarded Self-Healing', () => {
       const plainStatus = (statusRes.stdout || '').replace(/\u001b\[[0-9;]*m/g, '');
       assert.match(plainStatus, /OpenCode Skills\/Commands \(\.opencode\/\):\s+✔ PRESENT/);
 
-      // 4. Opt-in guard: default install must not create .opencode
+      // 4. installMate() keeps its built-in defaults; the CLI fallback is what
+      // includes OpenCode (Codex parity)
       installMate({
         targetDir: defaultDir,
         mode: 'skills-only',
@@ -1057,6 +1059,20 @@ describe('M.A.T.E. Stack-Trace Entry Point & Spec-Guarded Self-Healing', () => {
       });
       assert.equal(fs.existsSync(path.join(defaultDir, '.opencode')), false);
       assert.ok(fs.existsSync(path.join(defaultDir, '.agents', 'skills', 'mate-core', 'SKILL.md')));
+
+      // 4b. A pristine directory falls back to every default target, OpenCode included
+      const fallbackProbe = path.join(cmdOnlyDir, 'pristine');
+      const fallbackDetected = detectExistingMate(fallbackProbe);
+      assert.equal(fallbackDetected.isInstalled, false);
+      assert.deepEqual(fallbackDetected.detectedIdes, [
+        'antigravity',
+        'claude',
+        'cursor',
+        'windsurf',
+        'copilot',
+        'codex',
+        'opencode',
+      ]);
 
       // 5. AI Quality Pack honors explicit OpenCode selection
       setupAiQualityPack(aiDir, { ides: ['opencode'] });
@@ -1156,6 +1172,29 @@ describe('M.A.T.E. Stack-Trace Entry Point & Spec-Guarded Self-Healing', () => {
       assert.ok(fs.existsSync(path.join(cliAiDir, '.opencode', 'skills', 'mate-ai-dataset', 'SKILL.md')));
       assert.ok(fs.existsSync(path.join(cliAiDir, '.opencode', 'commands', 'mate-flow-ai-agent.md')));
       assert.equal(fs.existsSync(path.join(cliAiDir, '.claude')), false);
+
+      // 10. CLI: 'install --yes' without --ide follows the default fallback,
+      // which now includes OpenCode (Codex parity)
+      const cliDefaultRes = spawnSync(
+        process.execPath,
+        [
+          CLI_BIN,
+          'install',
+          '--yes',
+          '--dir',
+          cliDefaultDir,
+          '--mode',
+          'skills-only',
+          '--no-starter',
+          '--container',
+          'none',
+        ],
+        { encoding: 'utf8' }
+      );
+      assert.equal(cliDefaultRes.status, 0, cliDefaultRes.stderr || cliDefaultRes.stdout);
+      assert.ok(fs.existsSync(path.join(cliDefaultDir, '.opencode', 'skills', 'mate-core', 'SKILL.md')));
+      assert.ok(fs.existsSync(path.join(cliDefaultDir, '.agents', 'skills', 'mate-core', 'SKILL.md')));
+      assert.ok(fs.existsSync(path.join(cliDefaultDir, '.claude', 'skills', 'mate-core', 'SKILL.md')));
     } finally {
       fs.rmSync(ocDir, { recursive: true, force: true });
       fs.rmSync(defaultDir, { recursive: true, force: true });
@@ -1167,6 +1206,7 @@ describe('M.A.T.E. Stack-Trace Entry Point & Spec-Guarded Self-Healing', () => {
       fs.rmSync(allAiDir, { recursive: true, force: true });
       fs.rmSync(multiDir, { recursive: true, force: true });
       fs.rmSync(cliAiDir, { recursive: true, force: true });
+      fs.rmSync(cliDefaultDir, { recursive: true, force: true });
     }
   });
 });

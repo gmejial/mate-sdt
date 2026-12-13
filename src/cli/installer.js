@@ -741,7 +741,7 @@ function detectExistingMate(targetDir = '.') {
     hasProjectMap,
     hasSpecs,
     hasAiPack,
-    detectedIdes: detectedIdes.length > 0 ? detectedIdes : ['antigravity', 'claude', 'cursor', 'windsurf', 'copilot', 'codex'],
+    detectedIdes: detectedIdes.length > 0 ? detectedIdes : ['antigravity', 'claude', 'cursor', 'windsurf', 'copilot', 'codex', 'opencode'],
     installedSkillsCount,
   };
 }

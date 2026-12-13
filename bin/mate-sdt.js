@@ -399,7 +399,7 @@ async function handleInstall(flags) {
             { label: 'OpenAI Codex CLI & Universal Agents (AGENTS.md)', value: 'codex' },
             { label: 'OpenCode (.opencode/skills + .opencode/commands + AGENTS.md)', value: 'opencode' },
           ],
-          [0, 1, 2, 5]
+          [0, 1, 2, 5, 6]
         );
 
         if (mode !== 'skills-only') {
