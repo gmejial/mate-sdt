@@ -2,7 +2,8 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { copyDirRecursive, writeFileIfMissing, normalizeIdeName, writeOpenCodeCommand } = require('./ide-scaffold');
+const { copyDirRecursive, writeFileIfMissing, normalizeIdeName } = require('./ide-scaffold');
+const { writeOpenCodeCommand } = require('./ide-formats');
 
 const PACKAGE_ROOT = path.resolve(__dirname, '..', '..');
 

@@ -46,7 +46,7 @@ const {
   resolveContainerRuntime,
   saveContainerConfig,
 } = require('../src/cli/installer');
-const { writeOpenCodeCommand } = require('../src/cli/ide-scaffold');
+const { writeOpenCodeCommand } = require('../src/cli/ide-formats');
 
 const CLI_BIN = path.resolve(__dirname, '..', 'bin', 'mate-sdt.js');
 
